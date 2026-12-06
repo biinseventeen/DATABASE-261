@@ -7,7 +7,7 @@ Backend không chứa câu lệnh INSERT/UPDATE/DELETE trên bảng Product: m�
 
 | Thành phần | Nội dung | Gọi tới |
 |---|---|---|
-| Mục 2.1 | `usp_Product_Insert`, `usp_Product_Update`, `usp_Product_Delete` trên bảng **Product** | `BTL2_2.1_usp_Product_CRUD.sql` |
+| Mục 2.1 | `usp_Product_Insert`, `usp_Product_Update`, `usp_Product_Delete` trên bảng **Product** | `K1_usp_Product_CRUD.sql` |
 | API CRUD | `POST/PUT/DELETE /api/products` | 3 thủ tục 2.1 |
 | API truy vấn | `GET /api/products` | `dbo.usp_Product_List` (T3) |
 | API truy vấn | `GET /api/products/{id}`, `GET /api/lookups/*` | SELECT đọc dữ liệu |
@@ -23,8 +23,8 @@ Bảng Product được chọn vì hợp đồng API (frontend/API_CONTRACT.md) 
 ├── H1_triggers.sql, H2_seed.sql ...   # Phần 1: trigger, dữ liệu mẫu
 ├── T3_product_list.sql                # dbo.usp_Product_List
 ├── fn_CalculateSellerNetRevenue.sql   # dbo.fn_CalculateSellerNetRevenue
-├── BTL2_2.1_usp_Product_CRUD.sql      # Mục 2.1: Insert/Update/Delete Product   ← MỚI
-├── BTL2_2.1_demo_CRUD.sql             # Kịch bản demo 2.1                        ← MỚI
+├── K1_usp_Product_CRUD.sql      # Mục 2.1: Insert/Update/Delete Product   ← MỚI
+├── K2_demo_CRUD.sql             # Kịch bản demo 2.1                        ← MỚI
 ├── frontend/                          # Giao diện (của Thịnh), backend phục vụ cùng origin
 └── backend/                           # Backend này                              ← MỚI
     ├── package.json
@@ -51,15 +51,15 @@ Bảng Product được chọn vì hợp đồng API (frontend/API_CONTRACT.md) 
 3. `H2_seed.sql`
 4. `T3_product_list.sql`
 5. `fn_CalculateSellerNetRevenue.sql`
-6. `BTL2_2.1_usp_Product_CRUD.sql`
+6. `K1_usp_Product_CRUD.sql`
 7. `BTL2_Mo_rong_Variant_CRUD.sql` (thủ tục giá và tồn kho, phần mở rộng)
-8. (tùy chọn) `BTL2_2.1_demo_CRUD.sql` và `BTL2_Mo_rong_Variant_demo.sql` để xem kết quả kiểm thử
+8. (tùy chọn) `K2_demo_CRUD.sql` và `BTL2_Mo_rong_Variant_demo.sql` để xem kết quả kiểm thử
 
 Hoặc dùng sqlcmd trong PowerShell tại thư mục đồ án:
 
 ```powershell
 $files = @('V2-shopee_schema.sql','H1_triggers.sql','H2_seed.sql','T3_product_list.sql',
-           'fn_CalculateSellerNetRevenue.sql','BTL2_2.1_usp_Product_CRUD.sql')
+           'fn_CalculateSellerNetRevenue.sql','K1_usp_Product_CRUD.sql')
 foreach ($f in $files) {
     sqlcmd -S localhost -E -C -I -b -f 65001 -i $f
     if ($LASTEXITCODE -ne 0) { throw "Lỗi khi chạy $f" }
@@ -130,6 +130,7 @@ Chạy có tự tải lại khi sửa code: `npm run dev`.
 | DELETE | `/api/products/{productId}` | Xóa sản phẩm (`usp_Product_Delete`) | 200 | 404, 409 |
 | PUT | `/api/variants/{variantId}` | Sửa giá và tồn kho của một phân loại (`usp_Variant_Update`), body `{"price":..., "stock":...}` | 200 | 400, 404 |
 | GET | `/api/reports/top-products?minOrders=1` | Sản phẩm bán chạy (`sp_SearchProducts`, sắp xếp theo đã bán) | 200 | 400 |
+| GET | `/api/buyers/{buyerId}/loyalty-tier?minOrders=1` | Bậc thành viên của người mua (`fn_GetBuyerLoyaltyTier`) | 200 | 400 |
 | GET | `/api/lookups/categories` | Danh mục cho combo box | 200 | |
 | GET | `/api/lookups/sellers` | Shop cho combo box | 200 | |
 | GET | `/api/sellers/{sellerId}/net-revenue?from=&to=` | Doanh thu thuần (`fn_CalculateSellerNetRevenue`) | 200 | 400 |
@@ -190,7 +191,7 @@ Kiểm tra dữ liệu nằm trong SQL (`usp_Product_ValidateInput` và từng t
 
 ## 8. Kiểm tra nhanh
 
-1. Chạy `BTL2_2.1_demo_CRUD.sql` trong SSMS, tab Messages sẽ in kết quả từng ca: 1 và 5 là OK, 2, 3, 4, 6, 7, 8, 10 là LỖI có mã đúng như bảng mục 7, ca 9 là OK.
+1. Chạy `K2_demo_CRUD.sql` trong SSMS, tab Messages sẽ in kết quả từng ca: 1 và 5 là OK, 2, 3, 4, 6, 7, 8, 10 là LỖI có mã đúng như bảng mục 7, ca 9 là OK.
 2. Gọi `GET /api/products` và kiểm tra có danh sách sản phẩm.
 3. Dùng frontend: thêm, sửa, xóa một sản phẩm mới, sau đó thử xóa sản phẩm 1 để thấy thông báo bị chặn.
 
@@ -201,7 +202,7 @@ Kiểm tra dữ liệu nằm trong SQL (`usp_Product_ValidateInput` và từng t
 | `Login failed for user 'shopee_app'` | Chưa tạo login (mục 3.2) hoặc sai mật khẩu trong `.env` |
 | `Không kết nối được tới cơ sở dữ liệu` (503) | Sai `DB_SERVER`/`DB_PORT`; SQL Server chưa bật TCP/IP hoặc SQL Browser chưa chạy với instance có tên |
 | `The certificate chain was not trusted` | Đặt `DB_TRUST_SERVER_CERT=true` |
-| `Could not find stored procedure 'dbo.usp_Product_Insert'` | Chưa chạy `BTL2_2.1_usp_Product_CRUD.sql` |
+| `Could not find stored procedure 'dbo.usp_Product_Insert'` | Chưa chạy `K1_usp_Product_CRUD.sql` |
 | `EXECUTE permission was denied` | Chưa chạy `GRANT EXECUTE ON SCHEMA::dbo` (mục 3.2) |
 
 ## 10. Giới hạn của phiên bản này

@@ -350,3 +350,31 @@ CREATE TABLE dbo.Review (
     CONSTRAINT CK_Review_Rating   CHECK (Rating_Score BETWEEN 1 AND 5)
 );
 GO
+
+/* ---------------------------------------------------------------------
+   3. VIEWS 
+   --------------------------------------------------------------------- */
+
+-- Total_Amount = Subtotal - Discount_Amount + Shipping_Fee
+--   Subtotal        = SUM(Purchased_Quantity * Unit_Price_At_Order_Time)
+--   Discount_Amount = MIN( ROUND(Subtotal * Discount_Percent / 100, 0),
+--                          Max_Discount_Amount )          (0 if no voucher)
+CREATE VIEW dbo.vw_Order_Total AS
+SELECT o.Order_ID,
+       o.Buyer_ID,
+       s.Subtotal,
+       d.Discount_Amount,
+       o.Shipping_Fee,
+       CAST(s.Subtotal - d.Discount_Amount + o.Shipping_Fee AS DECIMAL(15,0)) AS Total_Amount
+FROM dbo.Orders AS o
+LEFT JOIN dbo.Voucher AS v ON v.Voucher_Code = o.Voucher_Code
+CROSS APPLY (SELECT CAST(ISNULL(SUM(od.Purchased_Quantity * od.Unit_Price_At_Order_Time), 0) AS DECIMAL(15,0)) AS Subtotal
+             FROM dbo.Order_Detail AS od
+             WHERE od.Order_ID = o.Order_ID) AS s
+CROSS APPLY (SELECT CASE
+                      WHEN v.Voucher_Code IS NULL THEN CAST(0 AS DECIMAL(15,0))
+                      WHEN ROUND(s.Subtotal * v.Discount_Percent / 100.0, 0) > v.Max_Discount_Amount
+                           THEN v.Max_Discount_Amount
+                      ELSE CAST(ROUND(s.Subtotal * v.Discount_Percent / 100.0, 0) AS DECIMAL(15,0))
+                    END AS Discount_Amount) AS d;
+GO

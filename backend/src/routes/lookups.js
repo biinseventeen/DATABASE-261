@@ -19,6 +19,21 @@ router.get('/categories', async (req, res, next) => {
   }
 });
 
+// GET /api/lookups/buyers (combo box nguoi mua)
+router.get('/buyers', async (req, res, next) => {
+  try {
+    const pool = await getPool();
+    const result = await pool.request().query(`
+      SELECT b.User_ID AS buyerId, u.Fullname AS fullname, u.Username AS username
+      FROM dbo.Buyer AS b
+      INNER JOIN dbo.Users AS u ON u.User_ID = b.User_ID
+      ORDER BY u.Fullname;`);
+    res.json(result.recordset);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/lookups/sellers
 router.get('/sellers', async (req, res, next) => {
   try {

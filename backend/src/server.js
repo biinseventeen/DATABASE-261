@@ -11,6 +11,7 @@ const lookupsRouter = require('./routes/lookups').router;
 const sellersRouter = require('./routes/sellers').router;
 const variantsRouter = require('./routes/variants').router;
 const reportsRouter = require('./routes/reports').router;
+const buyersRouter = require('./routes/buyers').router;
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use('/api/lookups', lookupsRouter);
 app.use('/api/sellers', sellersRouter);
 app.use('/api/variants', variantsRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/buyers', buyersRouter);
 
 // API khong ton tai
 app.use('/api', (req, res) => {

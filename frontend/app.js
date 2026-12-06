@@ -1,4 +1,4 @@
-/* UI adapter for the marketplace API. See API_CONTRACT.md for request shapes. */
+﻿/* UI adapter for the marketplace API. See API_CONTRACT.md for request shapes. */
 const API = '/api';
 const state = {
   products: [], categories: [], sellers: [], buyers: [], shippingCompanies: [],
@@ -166,6 +166,7 @@ async function loadLookups() {
   fillOptions('#product-category', state.categories, 'categoryId', 'categoryName', 'Chọn danh mục');
   fillOptions('#product-seller', state.sellers, 'sellerId', 'shopName', 'Chọn shop');
   fillOptions('#revenue-seller', state.sellers, 'sellerId', 'shopName', 'Chọn shop');
+  fillOptions('#loyalty-buyer', state.buyers, 'buyerId', 'fullname', 'Chọn người mua');
 }
 
 // Sản phẩm 1 phân loại: sửa giá/tồn kho ở ô chung. Nhiều phân loại: khóa ô chung, sửa từng dòng trong bảng.
@@ -386,6 +387,26 @@ async function loadRevenue(event) {
   }
 }
 
+// Mục 2.4 (buyer): hiển thị bậc thành viên qua GET /api/buyers/{id}/loyalty-tier.
+async function loadLoyalty(event) {
+  event.preventDefault();
+  const buyerId = $('#loyalty-buyer').value;
+  const minText = $('#loyalty-min-orders').value.trim();
+  const minOrders = Number(minText);
+  const result = $('#loyalty-result');
+  if (!buyerId) return notify('Hãy chọn người mua.', true);
+  if (minText === '' || !Number.isInteger(minOrders) || minOrders < 1) return notify('Số đơn tối thiểu phải là số nguyên từ 1 trở lên.', true);
+  const buyer = state.buyers.find(b => String(b.buyerId) === String(buyerId));
+  result.textContent = 'Đang xác định bậc thành viên...';
+  try {
+    const data = await api(`/buyers/${buyerId}/loyalty-tier?minOrders=${minOrders}`);
+    result.innerHTML = `<span>Bậc thành viên của ${esc(buyer?.fullname || 'người mua')} (tối thiểu ${minOrders} đơn):</span><span class="tier-badge tier-${esc(String(data.tier).toLowerCase())}">${esc(data.tier)}</span>`;
+  } catch (error) {
+    result.innerHTML = `<span class="revenue-error">${esc(error.message)}</span>`;
+    notify(error.message, true);
+  }
+}
+
 function setView(view) {
   const labels={buyer:['Cửa hàng','KHÁM PHÁ SẢN PHẨM','Chọn sản phẩm và biến thể phù hợp từ các shop.'],products:['Sản phẩm của tôi','KÊNH NGƯỜI BÁN','Quản lý sản phẩm, phân loại, giá bán, tồn kho và ảnh.'],analytics:['Thống kê','HIỆU QUẢ KINH DOANH','Theo dõi kết quả bán hàng từ dữ liệu đơn hàng.'],orders:['Đơn mua của tôi','LỊCH SỬ MUA HÀNG','Theo dõi các đơn hàng của tài khoản Buyer.']};
   state.view=view;
@@ -422,6 +443,7 @@ $('#cart-button').addEventListener('click',()=>{$('#cart-dialog').showModal();re
 $('#orders-button').addEventListener('click',()=>setView('orders')); $('#reload-orders').addEventListener('click',loadOrders);
 $('#load-stats').addEventListener('click',loadStats);
 $('#revenue-form').addEventListener('submit',loadRevenue);
+$('#loyalty-form').addEventListener('submit',loadLoyalty);
 $('#buyer-products').addEventListener('click',event=>{if(event.target.matches('.store-product-open'))openProductDetail(event.target.dataset.productDetail);});
 $('#detail-content').addEventListener('change',event=>{if(event.target.id==='detail-variant')updateDetailVariant(event.target);});
 $('#cart-content').addEventListener('change',event=>{

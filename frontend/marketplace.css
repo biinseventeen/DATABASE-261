@@ -642,3 +642,10 @@
 .variant-editor-row { display: grid; grid-template-columns: 1fr 140px 110px auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid #d8dbe6; border-radius: 8px; }
 .variant-editor-row strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .variant-editor-row input { min-width: 0; padding: 6px 8px; border: 1px solid #d8dbe6; border-radius: 6px; }
+
+/* Bậc thành viên (mục 2.4) */
+.tier-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; color: #fff; }
+.tier-bronze { background: #b87333; }
+.tier-silver { background: #8e9aaf; }
+.tier-gold { background: #d4a017; }
+.tier-diamond { background: #5b8def; }

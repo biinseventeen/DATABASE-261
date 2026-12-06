@@ -79,6 +79,15 @@
           </form>
           <div id="revenue-result" class="revenue-result">Chọn shop và khoảng thời gian rồi bấm “Tính doanh thu”.</div>
         </div>
+        <div class="table-card loyalty-card">
+          <div class="table-top"><div><h2>Bậc thành viên của người mua</h2><p>Gọi hàm fn_GetBuyerLoyaltyTier (mục 2.4)</p></div></div>
+          <form id="loyalty-form" class="revenue-form" novalidate>
+            <label>Người mua <select id="loyalty-buyer"><option value="">Chọn người mua</option></select></label>
+            <label>Số đơn tối thiểu <input type="number" id="loyalty-min-orders" min="1" step="1" value="1"></label>
+            <button class="button button-primary" type="submit">Xem bậc</button>
+          </form>
+          <div id="loyalty-result" class="revenue-result">Chọn người mua rồi bấm “Xem bậc”.</div>
+        </div>
       </section>
 
       <section class="view-panel hidden" id="orders-panel">
