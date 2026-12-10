@@ -34,6 +34,21 @@ router.get('/buyers', async (req, res, next) => {
   }
 });
 
+// GET /api/lookups/shipping-companies
+// estimatedShippingFee co dinh 30000, phai khop voi @Shipping_Fee trong usp_Order_Create.
+router.get('/shipping-companies', async (req, res, next) => {
+  try {
+    const pool = await getPool();
+    const result = await pool.request().query(`
+      SELECT Company_ID AS companyId, Company_Name AS companyName, 30000 AS estimatedShippingFee
+      FROM dbo.Shipping_Company
+      ORDER BY Company_Name;`);
+    res.json(result.recordset);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /api/lookups/sellers
 router.get('/sellers', async (req, res, next) => {
   try {

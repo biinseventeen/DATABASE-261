@@ -53,13 +53,16 @@ Bảng Product được chọn vì hợp đồng API (frontend/API_CONTRACT.md) 
 5. `fn_CalculateSellerNetRevenue.sql`
 6. `K1_usp_Product_CRUD.sql`
 7. `BTL2_Mo_rong_Variant_CRUD.sql` (thủ tục giá và tồn kho, phần mở rộng)
-8. (tùy chọn) `K2_demo_CRUD.sql` và `BTL2_Mo_rong_Variant_demo.sql` để xem kết quả kiểm thử
+8. `BTL2_Mo_rong_Order_CRUD.sql` (thủ tục đặt hàng, cần V2 có `vw_Order_Total`)
+9. `BTL2_Mo_rong_Review_CRUD.sql` (thủ tục gửi đánh giá, cần H1 và H2)
+10. (tùy chọn) `K2_demo_CRUD.sql`, `BTL2_Mo_rong_Variant_demo.sql`, `BTL2_Mo_rong_Order_demo.sql` và `BTL2_Mo_rong_Review_demo.sql` để xem kết quả kiểm thử
 
 Hoặc dùng sqlcmd trong PowerShell tại thư mục đồ án:
 
 ```powershell
 $files = @('V2-shopee_schema.sql','H1_triggers.sql','H2_seed.sql','T3_product_list.sql',
-           'fn_CalculateSellerNetRevenue.sql','K1_usp_Product_CRUD.sql')
+           'fn_CalculateSellerNetRevenue.sql','fn_buyer_loyalty_tier.sql','K1_usp_Product_CRUD.sql',
+           'BTL2_Mo_rong_Variant_CRUD.sql','proc_SearchProduct.sql','BTL2_Mo_rong_Order_CRUD.sql','BTL2_Mo_rong_Review_CRUD.sql')
 foreach ($f in $files) {
     sqlcmd -S localhost -E -C -I -b -f 65001 -i $f
     if ($LASTEXITCODE -ne 0) { throw "Lỗi khi chạy $f" }
@@ -131,6 +134,13 @@ Chạy có tự tải lại khi sửa code: `npm run dev`.
 | PUT | `/api/variants/{variantId}` | Sửa giá và tồn kho của một phân loại (`usp_Variant_Update`), body `{"price":..., "stock":...}` | 200 | 400, 404 |
 | GET | `/api/reports/top-products?minOrders=1` | Sản phẩm bán chạy (`sp_SearchProducts`, sắp xếp theo đã bán) | 200 | 400 |
 | GET | `/api/buyers/{buyerId}/loyalty-tier?minOrders=1` | Bậc thành viên của người mua (`fn_GetBuyerLoyaltyTier`) | 200 | 400 |
+| GET | `/api/buyers/{buyerId}/addresses` | Địa chỉ giao hàng của người mua | 200 | |
+| GET | `/api/buyers/{buyerId}/vouchers` | Voucher người mua đã nhận, còn hiệu lực | 200 | |
+| GET | `/api/buyers/{buyerId}/orders` | Lịch sử đơn hàng, tổng tiền, trạng thái thanh toán | 200 | |
+| POST | `/api/orders` | Đặt hàng (`usp_Order_Create`, một transaction) | 201 `{orderId}` | 400, 409 |
+| GET | `/api/products/{productId}/reviews` | Danh sách đánh giá của sản phẩm, mới nhất trước | 200 | |
+| POST | `/api/reviews` | Gửi đánh giá (`usp_Review_Insert`, điểm nguyên 1–5) | 201 `{reviewId}` | 400 |
+| GET | `/api/lookups/shipping-companies` | Đơn vị vận chuyển (phí ước tính cố định 30000) | 200 | |
 | GET | `/api/lookups/categories` | Danh mục cho combo box | 200 | |
 | GET | `/api/lookups/sellers` | Shop cho combo box | 200 | |
 | GET | `/api/sellers/{sellerId}/net-revenue?from=&to=` | Doanh thu thuần (`fn_CalculateSellerNetRevenue`) | 200 | 400 |

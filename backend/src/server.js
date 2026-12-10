@@ -12,6 +12,8 @@ const sellersRouter = require('./routes/sellers').router;
 const variantsRouter = require('./routes/variants').router;
 const reportsRouter = require('./routes/reports').router;
 const buyersRouter = require('./routes/buyers').router;
+const ordersRouter = require('./routes/orders').router;
+const reviewsRouter = require('./routes/reviews').router;
 
 const app = express();
 
@@ -25,6 +27,8 @@ app.use('/api/sellers', sellersRouter);
 app.use('/api/variants', variantsRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/buyers', buyersRouter);
+app.use('/api/orders', ordersRouter);
+app.use('/api/reviews', reviewsRouter);
 
 // API khong ton tai
 app.use('/api', (req, res) => {

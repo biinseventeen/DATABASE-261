@@ -8,8 +8,10 @@ class HttpError extends Error {
   }
 }
 
-const VALIDATION_ERRORS = new Set([52101, 52102, 52103, 52104, 52105, 52106, 52112, 52113, 52114, 52115, 52116, 52118]);
-const CONFLICT_ERRORS = new Set([52108, 52109, 52110]);
+const VALIDATION_ERRORS = new Set([52101, 52102, 52103, 52104, 52105, 52106, 52112, 52113, 52114, 52115, 52116, 52118,
+  52201, 52202, 52203, 52204, 52206, 52207, 52208, 52210, 52211,
+  51101, 51102, 52301, 52302, 52303, 52304]);
+const CONFLICT_ERRORS = new Set([52108, 52109, 52110, 52205, 52209]);
 
 function fromSqlError(err) {
   const number = err.number ?? err.originalError?.number;

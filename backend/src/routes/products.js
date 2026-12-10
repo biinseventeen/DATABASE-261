@@ -174,4 +174,25 @@ router.delete('/:productId', async (req, res, next) => {
   }
 });
 
+// GET /api/products/:productId/reviews - danh gia cua san pham, moi nhat truoc
+router.get('/:productId/reviews', async (req, res, next) => {
+  try {
+    const productId = parseId(req.params.productId, 'productId');
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('id', sql.Int, productId)
+      .query(`
+        SELECT r.Review_ID AS reviewId, r.Rating_Score AS ratingScore, r.Comment AS comment,
+               CONVERT(VARCHAR(16), r.Review_Date, 120) AS reviewDate,
+               u.Fullname AS buyerName
+        FROM dbo.Review AS r
+        INNER JOIN dbo.Users AS u ON u.User_ID = r.Buyer_ID
+        WHERE r.Product_ID = @id
+        ORDER BY r.Review_Date DESC, r.Review_ID DESC;`);
+    res.json(result.recordset);
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = { router };
