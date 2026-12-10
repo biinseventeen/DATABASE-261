@@ -296,3 +296,14 @@ UNION ALL SELECT 'Review', COUNT(*) FROM dbo.Review
 ORDER BY Table_Name;
 SELECT Product_ID, Name, Average_Rating FROM dbo.Product ORDER BY Product_ID;
 GO
+
+USE ShopeeDB;
+DBCC CHECKIDENT ('dbo.Orders', RESEED);
+DBCC CHECKIDENT ('dbo.Payment', RESEED);
+DBCC CHECKIDENT ('dbo.Return_Request', RESEED);
+DBCC CHECKIDENT ('dbo.Review', RESEED);
+DBCC CHECKIDENT ('dbo.Product', RESEED);
+DBCC CHECKIDENT ('dbo.Product_Variant', RESEED);
+DBCC CHECKIDENT ('dbo.Users', RESEED);
+DBCC CHECKIDENT ('dbo.Category', RESEED);
+DBCC CHECKIDENT ('dbo.Shipping_Company', RESEED);

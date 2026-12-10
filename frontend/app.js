@@ -2,7 +2,7 @@
 const API = '/api';
 const state = {
   products: [], categories: [], sellers: [], buyers: [], shippingCompanies: [],
-  cart: [], addresses: [], vouchers: [], selectedBuyerId: '', currentSellerId: '', view: 'buyer', searchTimers: {}
+  cart: [], checkoutMode: 'cart', directLine: null, addresses: [], vouchers: [], selectedBuyerId: '', currentSellerId: '', view: 'buyer', searchTimers: {}
 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const money = value => value == null ? '—' : new Intl.NumberFormat('vi-VN').format(Number(value)) + ' ₫';
@@ -51,7 +51,12 @@ async function api(path, options = {}) {
   return body;
 }
 function notify(message, error = false) {
-  const toast = $('#toast'); toast.textContent = message; toast.classList.toggle('error', error); toast.classList.add('show');
+  const toast = $('#toast');
+  // Hop thoai (dialog) dang mo nam tren cung, nen dua thong bao vao trong hop thoai do de khong bi che
+  const openDialog = document.querySelector('dialog[open]');
+  if (openDialog && toast.parentElement !== openDialog) openDialog.appendChild(toast);
+  else if (!openDialog && toast.parentElement !== document.body) document.body.appendChild(toast);
+  toast.textContent = message; toast.classList.toggle('error', error); toast.classList.add('show');
   clearTimeout(notify.timer); notify.timer = setTimeout(() => toast.classList.remove('show'), 4000);
 }
 function imageList(value) {
@@ -271,19 +276,114 @@ async function openProductDetail(id) {
       <div class="detail-layout"><div class="detail-image-main">${images[0] ? imageMarkup(images[0],product.productName) : '<span class="image-placeholder">◇</span>'}</div><div class="detail-info"><div class="detail-shop">${esc(product.shopName || 'Shop')} ${product.averageRating == null ? '' : `· <span class="rating">★ ${Number(product.averageRating).toFixed(2)}</span>`}</div><div class="detail-price" id="detail-price">${priceLabel(product)}</div><p class="detail-description">${esc(product.description || 'Chưa có mô tả sản phẩm.')}</p>
       <label>Phân loại<select id="detail-variant" ${variants.length ? '' : 'disabled'}>${variants.map(v => `<option value="${esc(v.variantId)}" data-price="${v.currentPrice}" data-stock="${v.stockQuantity}">${esc(v.variantName)} · ${money(v.currentPrice)} · Còn ${v.stockQuantity}</option>`).join('')}</select></label>
       <label>Số lượng<input id="detail-quantity" type="number" min="1" value="1" ${variants.length ? '' : 'disabled'}></label><p id="detail-stock" class="stock-caption"></p>
-      <button class="button button-primary add-to-cart" data-product-id="${esc(product.productId)}" ${variants.length ? '' : 'disabled'}>Thêm vào giỏ hàng</button></div></div>
+      <button class="button button-primary add-to-cart" data-product-id="${esc(product.productId)}" ${variants.length ? '' : 'disabled'}>Thêm vào giỏ hàng</button><button class="button button-secondary buy-now" data-product-id="${esc(product.productId)}" ${variants.length ? '' : 'disabled'}>Mua ngay</button></div></div>
       ${images.length > 1 ? `<div class="detail-gallery">${images.map((url,i) => `<button type="button" class="gallery-image ${i===0?'selected':''}" data-image-url="${esc(url)}">${imageMarkup(url,`${product.productName} ${i+1}`)}</button>`).join('')}</div>` : ''}`;
+    $('#detail-content').insertAdjacentHTML('beforeend', reviewSectionHtml(product.productId));
+    $('#review-form').addEventListener('submit', event => submitReview(event, product.productId));
+    loadReviews(product.productId);
     const variantSelect = $('#detail-variant'); updateDetailVariant(variantSelect);
   } catch (error) { $('#detail-content').innerHTML = `<div class="dialog-heading"><h2>Không tải được sản phẩm</h2><button class="icon-button close-detail" type="button">×</button></div><p>${esc(error.message)}</p>`; }
 }
+// Phan danh gia trong trang chi tiet: form (diem nguyen 1..5) va danh sach danh gia.
+function reviewSectionHtml(productId) {
+  const buyerOptions = state.buyers.map(b => `<option value="${esc(b.buyerId)}">${esc(b.fullname)} · Buyer #${esc(b.buyerId)}</option>`).join('');
+  const ratingOptions = [5, 4, 3, 2, 1].map(n => `<option value="${n}">${'★'.repeat(n)} (${n})</option>`).join('');
+  return `<section class="review-section" data-product-id="${esc(productId)}">
+    <h3>Đánh giá sản phẩm</h3>
+    <form id="review-form" class="review-form" novalidate>
+      <label>Người mua <select id="review-buyer"><option value="">Chọn người mua</option>${buyerOptions}</select></label>
+      <label>Điểm (số nguyên 1 đến 5) <select id="review-rating">${ratingOptions}</select></label>
+      <label class="review-comment">Nhận xét <textarea id="review-comment" maxlength="1000" rows="2"></textarea></label>
+      <button class="button button-primary" type="submit">Gửi đánh giá</button>
+    </form>
+    <div id="review-list" class="review-list">Đang tải đánh giá...</div>
+  </section>`;
+}
+
+// Tai danh sach danh gia cua san pham va hien thi.
+async function loadReviews(productId) {
+  const list = $('#review-list');
+  if (!list) return;
+  try {
+    const items = rows(await api(`/products/${productId}/reviews`));
+    list.innerHTML = items.length ? items.map(r => {
+      const score = Number(field(r, 'ratingScore', 'Rating_Score'));
+      return `<article class="review-item">
+        <div><strong>${esc(field(r, 'buyerName', 'Fullname'))}</strong> <span class="rating">${'★'.repeat(score)}</span> <small>${esc(field(r, 'reviewDate', 'Review_Date'))}</small></div>
+        <p>${esc(field(r, 'comment', 'Comment') || '')}</p>
+      </article>`;
+    }).join('') : '<p class="empty-state">Sản phẩm chưa có đánh giá.</p>';
+  } catch (error) {
+    list.innerHTML = `<p class="revenue-error">${esc(error.message)}</p>`;
+  }
+}
+
+// Gui danh gia. Diem phai la so nguyen tu 1 den 5 (kiem tra o trinh duyet, backend va thu tuc SQL).
+async function submitReview(event, productId) {
+  event.preventDefault();
+  const buyerId = Number($('#review-buyer').value);
+  const rating = Number($('#review-rating').value);
+  const comment = $('#review-comment').value.trim();
+  if (!buyerId) return notify('Hãy chọn người mua.', true);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return notify('Điểm đánh giá phải là số nguyên từ 1 đến 5.', true);
+  const button = $('#review-form button[type="submit"]');
+  button.disabled = true;
+  try {
+    await api('/reviews', {method: 'POST', body: JSON.stringify({productId, buyerId, rating, comment: comment || null})});
+    notify('Đã gửi đánh giá.');
+    $('#review-comment').value = '';
+    await loadReviews(productId);
+    await loadProducts();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function updateDetailVariant(select) {
   if (!select?.selectedOptions?.length) return;
   const option = select.selectedOptions[0], stock = Number(option.dataset.stock), price = Number(option.dataset.price);
   $('#detail-price').textContent = money(price);
   $('#detail-stock').textContent = stock > 0 ? `Còn ${stock} sản phẩm` : 'Tạm hết hàng';
   const quantity = $('#detail-quantity'); quantity.max = stock; quantity.value = stock > 0 ? '1' : '0';
-  $('.add-to-cart').disabled = stock <= 0;
+  $('.add-to-cart').disabled = stock <= 0; $('.buy-now').disabled = stock <= 0;
 }
+// Dong hang dang thanh toan: mua ngay (mot dong rieng) hoac toan bo gio hang.
+function checkoutLines() {
+  return state.checkoutMode === 'direct' ? (state.directLine ? [state.directLine] : []) : state.cart;
+}
+function resetCheckoutMode() { state.checkoutMode = 'cart'; state.directLine = null; }
+
+// Mua ngay: dat mot dong hang rieng, khong thay doi gio hang.
+function buyNow(productId) {
+  const variant = $('#detail-variant')?.selectedOptions[0];
+  if (!variant) return notify('Sản phẩm chưa có phân loại để bán.',true);
+  const quantity = Number($('#detail-quantity').value), stock = Number(variant.dataset.stock);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > stock) return notify(`Số lượng phải từ 1 đến ${stock}.`,true);
+  const product = state.products.find(p => String(p.productId) === String(productId));
+  state.checkoutMode = 'direct';
+  state.directLine = {productId:Number(productId), productName:product?.productName || 'Sản phẩm', shopName:product?.shopName || '',
+    variantId:Number(variant.value), variantName:variant.textContent.split(' · ')[0], price:Number(variant.dataset.price),
+    stock, quantity, imageUrl:imageList(product?.imageUrls)[0] || ''};
+  $('#detail-dialog').close();
+  renderCart();
+  $('#cart-dialog').showModal();
+}
+
+function removeCartLine(variantId) {
+  if (state.checkoutMode === 'direct') state.directLine = null;
+  else state.cart = state.cart.filter(line => line.variantId !== variantId);
+  updateCartCount(); renderCart(); updateCheckoutTotal();
+}
+function changeCartLine(variantId, delta) {
+  const line = checkoutLines().find(x => x.variantId === variantId);
+  if (!line) return;
+  line.quantity = Math.min(line.stock, line.quantity + delta);
+  if (line.quantity < 1) return removeCartLine(variantId);
+  updateCartCount(); renderCart(); updateCheckoutTotal();
+}
+
 function addCartItem(productId) {
   const variant = $('#detail-variant')?.selectedOptions[0];
   if (!variant) return notify('Sản phẩm chưa có phân loại để bán.',true);
@@ -299,13 +399,14 @@ function addCartItem(productId) {
 }
 function updateCartCount() { $('#cart-count').textContent = state.cart.reduce((sum,line) => sum + line.quantity,0); }
 function renderCart() {
-  const subtotal = state.cart.reduce((sum,line) => sum + line.price*line.quantity,0);
+  const subtotal = checkoutLines().reduce((sum,line) => sum + line.price*line.quantity,0);
   const buyerOptions = state.buyers.map(b => `<option value="${esc(b.buyerId)}" ${String(b.buyerId)===String(state.selectedBuyerId)?'selected':''}>${esc(b.fullname)} · Buyer #${esc(b.buyerId)}</option>`).join('');
-  const lineMarkup = state.cart.length ? state.cart.map(line => `<div class="cart-line"><div class="cart-line-image">${line.imageUrl ? imageMarkup(line.imageUrl,line.productName) : '◇'}</div><div class="cart-line-main"><strong>${esc(line.productName)}</strong><small>${esc(line.variantName)} · ${money(line.price)}</small><div class="quantity-control"><button type="button" data-cart-change="-1" data-variant-id="${line.variantId}">−</button><span>${line.quantity}</span><button type="button" data-cart-change="1" data-variant-id="${line.variantId}">＋</button><button type="button" class="cart-remove" data-cart-remove="${line.variantId}">Bỏ</button></div></div><strong class="cart-line-total">${money(line.price*line.quantity)}</strong></div>`).join('') : '<div class="empty-cart">Giỏ hàng đang trống. Hãy chọn sản phẩm từ cửa hàng.</div>';
+  const lines = checkoutLines();
+  const lineMarkup = lines.length ? lines.map(line => `<div class="cart-line"><div class="cart-line-image">${line.imageUrl ? imageMarkup(line.imageUrl,line.productName) : '◇'}</div><div class="cart-line-main"><strong>${esc(line.productName)}</strong><small>${esc(line.variantName)} · ${money(line.price)}</small><div class="quantity-control"><button type="button" data-cart-change="-1" data-variant-id="${line.variantId}">−</button><span>${line.quantity}</span><button type="button" data-cart-change="1" data-variant-id="${line.variantId}">＋</button><button type="button" class="cart-remove" data-cart-remove="${line.variantId}">Bỏ</button></div></div><strong class="cart-line-total">${money(line.price*line.quantity)}</strong></div>`).join('') : '<div class="empty-cart">Giỏ hàng đang trống. Hãy chọn sản phẩm từ cửa hàng.</div>';
   const buyerSelected = state.selectedBuyerId;
-  $('#cart-content').innerHTML = `<div class="dialog-heading"><div><p class="eyebrow">GIỎ HÀNG</p><h2>${state.cart.length} dòng hàng</h2></div><button class="icon-button close-cart" type="button">×</button></div>
+  $('#cart-content').innerHTML = `<div class="dialog-heading"><div><p class="eyebrow">${state.checkoutMode === 'direct' ? 'MUA NGAY' : 'GIỎ HÀNG'}</p><h2>${lines.length} dòng hàng</h2></div><button class="icon-button close-cart" type="button">×</button></div>
     <div class="cart-lines">${lineMarkup}</div>
-    ${state.cart.length ? `<div class="checkout-area"><h3>Thông tin đặt hàng</h3><form id="checkout-form">
+    ${lines.length ? `<div class="checkout-area"><h3>Thông tin đặt hàng</h3><form id="checkout-form" novalidate>
       <label>Tài khoản người mua <select id="checkout-buyer" required><option value="">Chọn Buyer</option>${buyerOptions}</select></label>
       <div class="form-grid"><label>Địa chỉ giao hàng <select id="checkout-address" required ${state.addresses.length?'':'disabled'}><option value="">${state.addresses.length?'Chọn địa chỉ':'Chọn Buyer trước'}</option>${state.addresses.map((a,i)=>`<option value="${i}">${esc([a.street,a.ward,a.district,a.city].join(', '))} · ${esc(a.addressType || 'Home')}</option>`).join('')}</select></label>
       <label>Đơn vị vận chuyển <select id="checkout-company" required><option value="">Chọn đơn vị</option>${state.shippingCompanies.map(c=>`<option value="${esc(c.companyId)}" data-fee="${c.estimatedShippingFee}" ${Number(c.companyId)===Number($('#checkout-company')?.value)?'selected':''}>${esc(c.companyName)}</option>`).join('')}</select></label></div>
@@ -325,14 +426,15 @@ async function loadBuyerData(buyerId) {
   renderCart();
 }
 function updateCheckoutTotal() {
-  const subtotal = state.cart.reduce((sum,line) => sum + line.price*line.quantity,0);
+  const subtotal = checkoutLines().reduce((sum,line) => sum + line.price*line.quantity,0);
   const fee = Number($('#checkout-company')?.selectedOptions[0]?.dataset.fee || 0);
   if ($('#shipping-fee-label')) $('#shipping-fee-label').textContent = money(fee);
   if ($('#checkout-total')) $('#checkout-total').textContent = money(subtotal + fee);
 }
 async function submitOrder(event) {
   event.preventDefault();
-  if (!state.cart.length) return notify('Giỏ hàng đang trống.',true);
+  const lines = checkoutLines();
+  if (!lines.length) return notify('Giỏ hàng đang trống.',true);
   const buyerId = Number($('#checkout-buyer').value), addressValue = $('#checkout-address').value;
   const address = addressValue === '' ? null : state.addresses[Number(addressValue)], companyId = Number($('#checkout-company').value);
   if (!buyerId || !address || !companyId) return notify('Chọn Buyer, địa chỉ giao hàng và đơn vị vận chuyển.',true);
@@ -340,10 +442,11 @@ async function submitOrder(event) {
   const body = {buyerId, address:{street:address.street,ward:address.ward,district:address.district,city:address.city},
     companyId, voucherCode:$('#checkout-voucher').value || null, paymentMethod:$('#checkout-method').value,
     shippingFee:Number($('#checkout-company').selectedOptions[0].dataset.fee || 0),
-    items:state.cart.map(line=>({variantId:line.variantId,quantity:line.quantity}))};
+    items:lines.map(line=>({variantId:line.variantId,quantity:line.quantity}))};
   try {
     const result = await api('/orders',{method:'POST',body:JSON.stringify(body)});
-    state.cart=[]; updateCartCount(); $('#cart-dialog').close();
+    if (state.checkoutMode === 'direct') resetCheckoutMode(); else { state.cart=[]; updateCartCount(); }
+    $('#cart-dialog').close();
     notify(`Đặt hàng thành công${result.orderId || result.Order_ID ? ` · Mã đơn #${result.orderId || result.Order_ID}` : ''}.`);
     await loadProducts();
   } catch (error) { notify(error.message,true); }
@@ -424,12 +527,13 @@ document.addEventListener('click',event=>{
   if(target.matches('[data-product-detail]')){openProductDetail(target.dataset.productDetail);return;}
   if(target.matches('.close-detail')){$('#detail-dialog').close();return;}
   if(target.matches('.add-to-cart')){addCartItem(target.dataset.productId);return;}
+  if(target.matches('.buy-now')){buyNow(target.dataset.productId);return;}
   if(target.matches('.gallery-image')){$('.detail-image-main').innerHTML=imageMarkup(target.dataset.imageUrl,'Ảnh sản phẩm');document.querySelectorAll('.gallery-image').forEach(x=>x.classList.toggle('selected',x===target));return;}
   if(target.matches('[data-edit-product]')){openProductForm(state.products.find(p=>String(p.productId)===target.dataset.editProduct));return;}
   if(target.matches('[data-delete-product]')){deleteProduct(target.dataset.deleteProduct);return;}
-  if(target.matches('[data-cart-remove]')){state.cart=state.cart.filter(line=>line.variantId!==Number(target.dataset.cartRemove));updateCartCount();renderCart();return;}
-  if(target.matches('[data-cart-change]')){const line=state.cart.find(x=>x.variantId===Number(target.dataset.variantId));if(line){line.quantity=Math.min(line.stock,line.quantity+Number(target.dataset.cartChange));if(line.quantity<1)state.cart=state.cart.filter(x=>x!==line);}updateCartCount();renderCart();updateCheckoutTotal();return;}
-  if(target.matches('.close-cart')){$('#cart-dialog').close();return;}
+  if(target.matches('[data-cart-remove]')){removeCartLine(Number(target.dataset.cartRemove));return;}
+  if(target.matches('[data-cart-change]')){changeCartLine(Number(target.dataset.variantId),Number(target.dataset.cartChange));return;}
+  if(target.matches('.close-cart')){$('#cart-dialog').close();resetCheckoutMode();return;}
   if(target.matches('.close-orders')){$('#orders-dialog').close();return;}
 });
 $('#buyer-search').addEventListener('input',()=>{clearTimeout(state.searchTimers.buyer);state.searchTimers.buyer=setTimeout(loadProducts,250);});
@@ -439,7 +543,7 @@ $('#seller-account').addEventListener('change',event=>{state.currentSellerId=eve
 $('#buyer-sort').addEventListener('change',renderBuyerProducts); $('#seller-sort').addEventListener('change',renderSellerProducts);
 $('#refresh').addEventListener('click',loadProducts); $('#add-product').addEventListener('click',()=>openProductForm());
 $('#product-form').addEventListener('submit',saveProduct); $('#close-dialog').addEventListener('click',()=>$('#product-dialog').close()); $('#cancel-dialog').addEventListener('click',()=>$('#product-dialog').close());
-$('#cart-button').addEventListener('click',()=>{$('#cart-dialog').showModal();renderCart();});
+$('#cart-button').addEventListener('click',()=>{resetCheckoutMode();$('#cart-dialog').showModal();renderCart();});
 $('#orders-button').addEventListener('click',()=>setView('orders')); $('#reload-orders').addEventListener('click',loadOrders);
 $('#load-stats').addEventListener('click',loadStats);
 $('#revenue-form').addEventListener('submit',loadRevenue);
