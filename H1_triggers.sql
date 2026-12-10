@@ -14,7 +14,8 @@ GO
    Phạm vi: kiểm tra tại thời điểm ghi Review. Nhóm phải bảo vệ dữ liệu
    nguồn Orders/Order_Detail/Product_Variant để về sau không làm mất căn
    cứ của đánh giá cũ. H4 phát hiện dữ liệu hiện có bị sai; H4 không ngăn DML.
-   Mã lỗi: 51101 chưa mua/nhận đúng sản phẩm; 51102 ngày đánh giá quá sớm. */
+   Mã lỗi: 51101 chưa mua/nhận đúng sản phẩm; 51103 đơn chưa thanh toán (Payment_Status = 'Paid'); 51102 ngày đánh giá quá sớm.
+   Chỉ đơn của đúng người mua, đã giao thành công VÀ đã thanh toán mới được dùng để đánh giá. */
 CREATE OR ALTER TRIGGER dbo.trg_Review_Eligibility_Timing
 ON dbo.Review
 AFTER INSERT, UPDATE
@@ -49,10 +50,32 @@ BEGIN
         WHERE NOT EXISTS (
             SELECT 1
             FROM dbo.Orders AS o
+            JOIN dbo.Payment AS p ON p.Order_ID = o.Order_ID
             JOIN dbo.Order_Detail AS od ON od.Order_ID = o.Order_ID
             JOIN dbo.Product_Variant AS pv ON pv.Variant_ID = od.Variant_ID
             WHERE o.Buyer_ID = i.Buyer_ID
               AND o.Status = 'Delivery Successful'
+              AND p.Payment_Status = 'Paid'
+              AND pv.Product_ID = i.Product_ID
+        )
+    )
+    BEGIN
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW 51103, N'Chỉ được đánh giá sản phẩm thuộc đơn đã giao thành công và đã thanh toán.', 1;
+    END;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM dbo.Orders AS o
+            JOIN dbo.Payment AS p ON p.Order_ID = o.Order_ID
+            JOIN dbo.Order_Detail AS od ON od.Order_ID = o.Order_ID
+            JOIN dbo.Product_Variant AS pv ON pv.Variant_ID = od.Variant_ID
+            WHERE o.Buyer_ID = i.Buyer_ID
+              AND o.Status = 'Delivery Successful'
+              AND p.Payment_Status = 'Paid'
               AND pv.Product_ID = i.Product_ID
               AND CAST(i.Review_Date AS DATE) >= CAST(o.Delivered_At AS DATE)
         )
